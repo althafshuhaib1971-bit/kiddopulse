@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kiddo Pulse — Growell Therapy Hub</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #14532d;
+            --primary-mid: #166534;
+            --primary-dark: #052e16;
+            --primary-light: #f0fdf4;
+            --accent-border: #bbf7d0;
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --text: #0f172a;
+            --muted: #64748b;
+            --border: #cbd5e1;
+        }
+
+        * { box-sizing: border-box; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; }
+        body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 90px; }
+
+        /* ==========================================
+           WELCOME & LOGIN SCREEN
+           ========================================== */
+        .welcome-hero {
+            min-height: 100vh;
+            background: linear-gradient(150deg, #052e16 0%, #14532d 48%, #166534 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px 16px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .bg-orb-1 {
+            position: absolute; width: 320px; height: 320px; border-radius: 50%;
+            background: radial-gradient(circle, rgba(74,222,128,0.18) 0%, transparent 70%);
+            top: -80px; right: -80px; pointer-events: none;
+        }
+        .bg-orb-2 {
+            position: absolute; width: 280px; height: 280px; border-radius: 50%;
+            background: radial-gradient(circle, rgba(34,197,94,0.2) 0%, transparent 70%);
+            bottom: -60px; left: -60px; pointer-events: none;
+        }
+
+        .login-card {
+            width: 100%; max-width: 420px; background: rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(12px); padding: 28px 24px; border-radius: 24px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.4);
+            position: relative; z-index: 2; text-align: center;
+        }
+
+        .emblem-wrap {
+            width: 112px; height: 112px; margin: 0 auto 12px;
+            background: #ffffff; border-radius: 24px; padding: 8px;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 10px 25px rgba(20, 83, 45, 0.16);
+            border: 1.5px solid #dcfce7;
+        }
+        .emblem-wrap img { width: 100%; height: 100%; object-fit: contain; border-radius: 16px; }
+
+        .center-tag {
+            display: inline-block; background: var(--primary-light); color: var(--primary);
+            font-size: 11px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase;
+            padding: 4px 12px; border-radius: 20px; margin-bottom: 6px; border: 1px solid var(--accent-border);
+        }
+
+        .login-card h1 { margin: 0; font-size: 25px; font-weight: 800; color: var(--primary-dark); letter-spacing: -0.5px; }
+        .login-card p.subtitle { margin: 4px 0 20px; color: var(--muted); font-size: 13px; }
+
+        .role-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+        .role-card-btn {
+            border: 2px solid var(--border); background: #f8fafc; padding: 13px 10px;
+            border-radius: 16px; cursor: pointer; transition: all 0.2s ease; text-align: center;
+        }
+        .role-card-btn .r-icon { font-size: 25px; display: block; margin-bottom: 4px; }
+        .role-card-btn .r-title { font-size: 13px; font-weight: 800; color: var(--text); display: block; }
+        .role-card-btn .r-sub { font-size: 11px; color: var(--muted); }
+        .role-card-btn.active {
+            border-color: var(--primary); background: var(--primary-light);
+            box-shadow: 0 6px 14px rgba(20, 83, 45, 0.14); transform: translateY(-2px);
+        }
+        .role-card-btn.active .r-title { color: var(--primary); }
+
+        .input-group { text-align: left; margin-bottom: 12px; }
+        .input-group label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 5px; color: #334155; }
+        .input-group input, .input-group select, .input-group textarea {
+            width: 100%; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 10px;
+            font-size: 14px; background: #fff; color: var(--text); transition: 0.2s;
+        }
+        .input-group input:focus, .input-group select:focus, .input-group textarea:focus {
+            outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(20, 83, 45, 0.12);
+        }
+
+        .btn {
+            width: 100%; padding: 12px 16px; background: linear-gradient(135deg, var(--primary-mid), var(--primary));
+            color: white; border: none; border-radius: 12px; font-size: 14.5px; font-weight: 700;
+            cursor: pointer; transition: 0.2s; box-shadow: 0 4px 12px rgba(20, 83, 45, 0.25);
+        }
+        .btn:hover { transform: translateY(-1px); }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-sm { width: auto; padding: 8px 14px; font-size: 12.5px; border-radius: 10px; box-shadow: none; }
+        .btn-outline { background: white; color: var(--primary); border: 1.5px solid var(--primary); box-shadow: none; }
+        .btn-danger { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; box-shadow: none; }
+
+        /* ==========================================
+           APP HEADER & CONTAINER
+           ========================================== */
+        .header {
+            background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+            color: white; padding: 12px 16px; display: flex; justify-content: space-between;
+            align-items: center; position: sticky; top: 0; z-index: 100;
+            box-shadow: 0 4px 15px rgba(5, 46, 22, 0.22);
+        }
+        .header-brand { display: flex; align-items: center; gap: 10px; }
+        .header-logo-box {
+            width: 40px; height: 40px; background: #ffffff; border-radius: 10px;
+            padding: 3px; display: flex; align-items: center; justify-content: center;
+        }
+        .header-logo-box img { width: 100%; height: 100%; object-fit: contain; border-radius: 7px; }
+        .header h1 { margin: 0; font-size: 17px; font-weight: 800; }
+        .header small { display: block; font-size: 11px; opacity: 0.88; margin-top: 1px; }
+        .btn-logout {
+            background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.35);
+            color: white; padding: 7px 13px; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+        }
+
+        .container { max-width: 1040px; margin: 0 auto; padding: 16px; }
+
+        .sync-bar {
+            font-size: 12px; font-weight: 600; color: var(--primary); background: white;
+            border: 1px solid var(--border); padding: 8px 14px; border-radius: 12px;
+            margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center;
+        }
+
+        .card {
+            background: var(--card); padding: 18px; border-radius: 16px;
+            border: 1px solid var(--border); margin-bottom: 16px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+        }
+        .section-title {
+            font-size: 15.5px; font-weight: 800; margin: 0 0 14px; display: flex;
+            justify-content: space-between; align-items: center;
+            border-bottom: 1.5px solid #f1f5f9; padding-bottom: 10px; color: var(--text);
+        }
+
+        /* ==========================================
+           CLEAN 5-COLUMN LESSON PLAN TABLE (NO WATERMARK)
+           ========================================== */
+        .lp-table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            border: 1.5px solid #334155;
+            background: #ffffff;
+        }
+
+        .lp-table {
+            width: 100%;
+            min-width: 740px;
+            border-collapse: collapse;
+            table-layout: fixed;
+            background: #ffffff;
+        }
+
+        .lp-table th {
+            background: #f8fafc;
+            color: #0f172a;
+            font-size: 12px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            padding: 11px 8px;
+            border: 1px solid #334155;
+            text-align: center;
+        }
+
+        .lp-table td {
+            padding: 12px 10px;
+            border: 1px solid #64748b;
+            font-size: 13.5px;
+            line-height: 1.5;
+            vertical-align: top;
+            color: #0f172a;
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            background: #ffffff;
+        }
+
+        /* ==========================================
+           THERAPIST DASHBOARD & FOLDERS
+           ========================================== */
+        .hero-banner {
+            background: linear-gradient(135deg, #14532d, #15803d);
+            color: white; padding: 18px 20px; border-radius: 18px; margin-bottom: 16px;
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+        }
+        .hero-banner h2 { margin: 0 0 4px; font-size: 19px; font-weight: 800; }
+        .hero-banner p { margin: 0; font-size: 13px; opacity: 0.92; }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 16px; }
+        .stat-box {
+            background: var(--card); padding: 16px; border-radius: 16px;
+            border: 1px solid var(--border); display: flex; align-items: center; gap: 12px;
+        }
+        .stat-icon {
+            width: 46px; height: 46px; border-radius: 12px; display: flex;
+            align-items: center; justify-content: center; font-size: 22px;
+        }
+        .stat-num { font-size: 22px; font-weight: 800; color: var(--text); display: block; line-height: 1.1; }
+        .stat-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+
+        .folder-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+        @media (min-width: 640px) { .folder-grid { grid-template-columns: repeat(3, 1fr); } }
+        .folder-card {
+            background: var(--card); padding: 18px 14px; border-radius: 16px;
+            border: 1.5px solid var(--border); cursor: pointer; transition: 0.2s;
+        }
+        .folder-card:hover { border-color: var(--primary); transform: translateY(-2px); box-shadow: 0 8px 16px rgba(20,83,45,0.08); }
+        .folder-icon-wrap {
+            width: 46px; height: 46px; border-radius: 12px; display: flex; align-items: center;
+            justify-content: center; font-size: 24px; margin-bottom: 10px;
+        }
+        .folder-title { font-weight: 800; font-size: 14px; display: block; margin-bottom: 4px; }
+        .folder-count { font-size: 12px; color: var(--muted); font-weight: 600; }
+
+        .client-card {
+            background: var(--card); padding: 16px; border-radius: 14px;
+            border: 1.5px solid var(--border); margin-bottom: 10px;
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+        }
+        .client-card:hover { border-color: var(--primary); }
+        .client-info { flex: 1; cursor: pointer; }
+        .client-info h3 { margin: 0 0 4px; font-size: 16px; font-weight: 800; }
+        .client-info p { margin: 0; font-size: 13px; color: var(--muted); }
+        .code-pill {
+            display: inline-block; margin-top: 6px; background: #fef3c7; color: #92400e;
+            font-size: 11.5px; font-weight: 800; padding: 3px 10px; border-radius: 8px;
+        }
+
+        /* ==========================================
+           PARENT UNIFIED PORTAL
+           ========================================== */
+        .parent-profile-hero {
+            background: linear-gradient(135deg, #052e16 0%, #14532d 55%, #166534 100%);
+            color: white; padding: 20px; border-radius: 20px; margin-bottom: 16px;
+            box-shadow: 0 12px 24px rgba(20, 83, 45, 0.22);
+        }
+        .parent-emblem-badge {
+            width: 58px; height: 58px; background: #ffffff;
+            border-radius: 16px; padding: 5px;
+            display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+        }
+        .parent-emblem-badge img { width: 100%; height: 100%; object-fit: contain; border-radius: 11px; }
+        .dept-chips-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+        .dept-chip {
+            background: rgba(255,255,255,0.18); color: white; padding: 5px 11px;
+            border-radius: 20px; font-size: 12px; font-weight: 700;
+        }
+
+        .filter-pills { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 14px; }
+        .filter-pill {
+            background: white; border: 1.5px solid var(--border); color: var(--muted);
+            padding: 8px 14px; border-radius: 20px; font-size: 12.5px; font-weight: 700;
+            white-space: nowrap; cursor: pointer; transition: 0.2s;
+        }
+        .filter-pill.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+        .parent-dept-block {
+            background: white; border-radius: 18px; border: 1.5px solid var(--border);
+            padding: 16px; margin-bottom: 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+        }
+
+        .log-item { background: #f8fafc; border-left: 4px solid #15803d; padding: 12px 14px; border-radius: 10px; margin-bottom: 10px; }
+        .review-item { background: #f0fdf4; border-left: 4px solid #16a34a; padding: 12px 14px; border-radius: 10px; margin-bottom: 10px; }
+        .log-meta { font-weight: 700; font-size: 12px; color: #166534; margin-bottom: 5px; display: flex; justify-content: space-between; }
+        .review-item .log-meta { color: #15803d; }
+        .log-text { font-size: 14px; margin: 0; white-space: pre-wrap; line-height: 1.5; color: #1e293b; }
+
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; right: 0; background: white;
+            border-top: 1px solid var(--border); display: flex; justify-content: space-around;
+            padding: 8px 0 12px; z-index: 100; box-shadow: 0 -4px 12px rgba(0,0,0,0.05);
+        }
+        .nav-item {
+            background: none; border: none; color: var(--muted); display: flex;
+            flex-direction: column; align-items: center; font-size: 12px; font-weight: 700; cursor: pointer; flex: 1; padding: 4px;
+        }
+        .nav-item span { font-size: 20px; margin-bottom: 3px; }
+        .nav-item.active { color: var(--primary); }
+
+        .hidden { display: none !important; }
+        .back-bar { margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+        .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .del-btn { color: #dc2626; background: #fef2f2; border: 1px solid #fecaca; padding: 3px 8px; border-radius: 6px; font-size: 11px; cursor: pointer; font-weight: 700; }
+    </style>
+</head>
+<body>
+
+    <!-- ==========================================
+         1. WELCOME & LOGIN SCREEN
+         ========================================== -->
+    <div id="loginView" class="welcome-hero">
+        <div class="bg-orb-1"></div>
+        <div class="bg-orb-2"></div>
+
+        <div class="login-card">
+            <div class="emblem-wrap">
+                <img src="IMG_1324.png" alt="Growell Therapy Hub Emblem">
+            </div>
+            <span class="center-tag">Growell Therapy Hub</span>
+            <h1>Kiddo Pulse</h1>
+            <p class="subtitle">Multi-Disciplinary Child Development & Therapy Portal</p>
+
+            <div class="role-cards">
+                <div id="tabRoleParent" class="role-card-btn active" onclick="selectLoginMode('parent')">
+                    <span class="r-icon">👨‍👩‍👧</span>
+                    <span class="r-title">Parent Portal</span>
+                    <span class="r-sub">All Therapies in One</span>
+                </div>
+                <div id="tabRoleTherapist" class="role-card-btn" onclick="selectLoginMode('therapist')">
+                    <span class="r-icon">🩺</span>
+                    <span class="r-title">Therapist</span>
+                    <span class="r-sub">Clinical Workspace</span>
+                </div>
+            </div>
+
+            <!-- Parent Login Fields -->
+            <div id="parentLoginFields">
+                <div class="input-group">
+                    <label>🔑 Enter Child's Single Access Code</label>
+                    <input type="text" id="loginParentCode" placeholder="e.g. KP101" autocomplete="off" style="text-transform:uppercase; font-weight:800; letter-spacing:1px; text-align:center; font-size:17px;">
+                </div>
+            </div>
+
+            <!-- Therapist Login Fields -->
+            <div id="therapistLoginFields" class="hidden">
+                <div class="input-group">
+                    <label>Therapist ID</label>
+                    <input type="text" id="loginUser" placeholder="Enter User ID" autocomplete="off">
+                </div>
+                <div class="input-group">
+                    <label>Password</label>
+                    <input type="password" id="loginPass" placeholder="Enter Password">
+                </div>
+            </div>
+
+            <button id="loginSubmitBtn" class="btn" onclick="handleLogin()">Continue to Portal →</button>
+        </div>
+    </div>
+
+    <!-- APP HEADER -->
+    <div id="appHeader" class="header hidden">
+        <div class="header-brand">
+            <div class="header-logo-box">
+                <img src="IMG_1324.png" alt="Growell">
+            </div>
+            <div>
+                <h1>Kiddo Pulse</h1>
+                <small id="headerSubtitle">Growell Therapy Hub</small>
+            </div>
+        </div>
+        <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+
+    <!-- ==========================================
+         THERAPIST VIEWS
+         ========================================== -->
+
+    <!-- THERAPIST HOME SCREEN -->
+    <div id="therapistHomeView" class="container hidden">
+        <div class="sync-bar">
+            <span>☁️ Cloud Synced • Growell Clinical Portal</span>
+            <button class="btn btn-sm btn-outline" style="padding:4px 10px; font-size:11px;" onclick="refreshCloudData()">↻ Sync</button>
+        </div>
+
+        <div class="hero-banner">
+            <div>
+                <h2>Welcome, Therapist 👋</h2>
+                <p>Manage therapy departments, lesson plan tables & child progress.</p>
+            </div>
+            <button class="btn btn-sm" style="background:white; color:var(--primary);" onclick="openClientForm()">+ Add / Link Child</button>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-box">
+                <div class="stat-icon" style="background:#dcfce7; color:#14532d;">👦</div>
+                <div>
+                    <span class="stat-num" id="statTotalClients">0</span>
+                    <span class="stat-label">Active Children</span>
+                </div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-icon" style="background:#e0e7ff; color:#4f46e5;">🏥</div>
+                <div>
+                    <span class="stat-num" id="statTotalDepts">6</span>
+                    <span class="stat-label">Departments</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="section-title">
+                <span>📂 Select Therapy Department</span>
+                <button class="btn btn-sm btn-outline" onclick="switchTherapistTab('dept')">View All →</button>
+            </div>
+            <div class="folder-grid" id="homeDeptFolderGrid"></div>
+        </div>
+
+        <div class="card">
+            <div class="section-title"><span>💬 Recent Parent Feedback</span></div>
+            <div id="therapistHomeReviews"></div>
+        </div>
+    </div>
+
+    <!-- THERAPIST DEPARTMENT FOLDERS SCREEN -->
+    <div id="therapistDeptView" class="container hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+            <h2 style="margin:0; font-size:18px; font-weight:800;">All Departments</h2>
+            <button class="btn btn-sm" onclick="openClientForm()">+ Add Child</button>
+        </div>
+        <div class="folder-grid" id="deptFolderGrid"></div>
+    </div>
+
+    <!-- THERAPIST: CLIENTS IN SELECTED DEPARTMENT -->
+    <div id="deptClientsView" class="container hidden">
+        <div class="back-bar">
+            <button class="btn btn-sm btn-outline" onclick="switchTherapistTab('dept')">← Departments</button>
+            <button class="btn btn-sm" onclick="openClientForm()">+ Add Child Here</button>
+        </div>
+        <h2 id="deptClientsHeading" style="margin:0 0 12px; font-size:18px; font-weight:800;">Clients</h2>
+        <div id="deptClientsList"></div>
+    </div>
+
+    <!-- ADD / EDIT CLIENT FORM -->
+    <div id="clientFormView" class="container hidden">
+        <div class="back-bar">
+            <button class="btn btn-sm btn-outline" onclick="cancelClientForm()">← Back</button>
+        </div>
+        <div class="card">
+            <h3 id="clientFormTitle" style="margin:0 0 14px; font-weight:800;">Add New Child</h3>
+
+            <div id="linkExistingChildBox" style="background:var(--primary-light); padding:12px; border-radius:12px; margin-bottom:14px; border:1px solid var(--accent-border);">
+                <label style="font-size:12px; font-weight:800; color:var(--primary); display:block; margin-bottom:6px;">
+                    🔄 Already enrolled in another department? Select child to share same Parent Code:
+                </label>
+                <select id="linkExistingSelect" onchange="autofillFromExistingChild()" style="width:100%; padding:9px; border-radius:8px; border:1px solid var(--primary); font-weight:600;">
+                    <option value="">-- New Child (Create Fresh Code) --</option>
+                </select>
+            </div>
+
+            <div class="input-group">
+                <label>Child Name *</label>
+                <input type="text" id="inClientName" placeholder="Enter full name">
+            </div>
+            <div class="row-2">
+                <div class="input-group">
+                    <label>Age</label>
+                    <input type="text" id="inClientAge" placeholder="e.g., 3 yrs">
+                </div>
+                <div class="input-group">
+                    <label>Primary Department</label>
+                    <select id="inClientDept"></select>
+                </div>
+            </div>
+            <div class="input-group">
+                <label>Diagnosis / Clinical Summary</label>
+                <input type="text" id="inClientDiag" placeholder="e.g., Speech Delay / ASD">
+            </div>
+            <div class="input-group">
+                <label>Unified Parent Access Code *</label>
+                <input type="text" id="inParentCode" placeholder="e.g., KP101" style="text-transform:uppercase; font-weight:800;">
+            </div>
+            <button id="saveClientBtn" class="btn" onclick="saveClientForm()">Save Child Profile</button>
+        </div>
+    </div>
+
+    <!-- THERAPIST: CLIENT WORKSPACE -->
+    <div id="therapistClientWorkspace" class="container hidden">
+        <div class="back-bar">
+            <button class="btn btn-sm btn-outline" onclick="openDeptClients(selectedDeptId)">← Back to List</button>
+            <div style="display:flex; align-items:center; gap:6px;">
+                <label style="font-size:13px; font-weight:700;">Month:</label>
+                <input type="month" id="tMonthPicker" onchange="renderTherapistWorkspace()" style="padding:6px 10px; border:1.5px solid var(--border); border-radius:8px;">
+            </div>
+        </div>
+
+        <!-- Client Banner -->
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
+                <div>
+                    <h2 id="tClientName" style="margin:0 0 4px; font-size:20px; font-weight:800;">Client Name</h2>
+                    <p id="tClientMeta" style="margin:0; font-size:13px; color:var(--muted);">Age | Diagnosis</p>
+                    <span id="tClientCodeDisplay" class="code-pill">Parent Code: -</span>
+                </div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button class="btn btn-sm btn-outline" onclick="openClientForm(selectedClientId)">✏️ Edit</button>
+                    <button class="btn btn-sm btn-danger" onclick="deleteClientRecord(selectedClientId)">🗑️ Delete</button>
+                </div>
+            </div>
+            <div style="margin-top:12px; padding-top:10px; border-top:1px solid #f1f5f9;">
+                <label style="font-size:11.5px; font-weight:800; color:var(--primary); display:block; margin-bottom:4px;">ACTIVE DEPARTMENT:</label>
+                <select id="tWorkspaceDeptSelect" onchange="renderTherapistWorkspace()" style="width:100%; padding:10px; border-radius:10px; border:1.5px solid var(--primary); font-weight:700;"></select>
+            </div>
+        </div>
+
+        <!-- LESSON PLAN TABLE & INPUT FORM -->
+        <div class="card">
+            <div class="section-title"><span>📋 Monthly Lesson Plan</span></div>
+
+            <!-- 5-Column Input Form -->
+            <div style="background:#f8fafc; padding:14px; border-radius:12px; margin-bottom:16px; border:1px solid #e2e8f0;">
+                <div class="row-2">
+                    <div class="input-group">
+                        <label>1. SKILLS *</label>
+                        <textarea id="lpSkill" rows="2" placeholder="e.g., Sitting behaviour, Joint attention"></textarea>
+                    </div>
+                    <div class="input-group">
+                        <label>2. BASELINE *</label>
+                        <textarea id="lpBaseline" rows="2" placeholder="e.g., Poor sitting tolerance"></textarea>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label>3. GOALS *</label>
+                    <textarea id="lpGoal" rows="2" placeholder="e.g., Child will engage in activity for 1-2 mins"></textarea>
+                </div>
+                <div class="row-2">
+                    <div class="input-group">
+                        <label>4. ACTIVITY *</label>
+                        <textarea id="lpActivity" rows="2" placeholder="e.g., Bubbles play, stacking blocks"></textarea>
+                    </div>
+                    <div class="input-group">
+                        <label>5. REINFORCEMENT</label>
+                        <textarea id="lpReinforcement" rows="2" placeholder="e.g., Tech: Modelling, Verbal praise"></textarea>
+                    </div>
+                </div>
+                <button class="btn" onclick="addLessonPlanRow()">+ Add Row to Table</button>
+            </div>
+
+            <!-- CLEAN 5-COLUMN TABLE (NO WATERMARK) -->
+            <div id="therapistLessonTableContainer"></div>
+        </div>
+
+        <!-- PROGRESS NOTES SECTION -->
+        <div class="card">
+            <div class="section-title"><span>📈 Session Progress Notes</span></div>
+            <div style="background:#f8fafc; padding:14px; border-radius:12px; margin-bottom:14px; border:1px solid #e2e8f0;">
+                <div class="input-group">
+                    <label>Date</label>
+                    <input type="date" id="tProgDate">
+                </div>
+                <div class="input-group">
+                    <label>Progress Note</label>
+                    <textarea id="tProgNote" rows="3" placeholder="Enter session progress, response, and home instructions..."></textarea>
+                </div>
+                <button class="btn" onclick="saveProgressNote()">Save Progress Note</button>
+            </div>
+            <div id="tProgressList"></div>
+        </div>
+
+        <!-- PARENT REVIEWS -->
+        <div class="card">
+            <div class="section-title"><span>💬 Parent Reviews for this Child</span></div>
+            <div id="tClientReviewsList"></div>
+        </div>
+    </div>
+
+
+    <!-- ==========================================
+         PARENT VIEW (UNIFIED SINGLE-CODE ALL-DEPARTMENTS PORTAL)
+         ========================================== -->
+    <div id="parentClientDetailView" class="container hidden">
+        <div class="sync-bar">
+            <span>🔒 Private Unified Parent Portal</span>
+            <button class="btn btn-sm btn-outline" style="padding:4px 10px; font-size:11px;" onclick="refreshParentCloudData()">↻ Refresh</button>
+        </div>
+
+        <div class="parent-profile-hero">
+            <div style="display:flex; align-items:center; gap:14px;">
+                <div class="parent-emblem-badge">
+                    <img src="IMG_1324.png" alt="Growell Therapy Hub">
+                </div>
+                <div>
+                    <span style="font-size:11px; text-transform:uppercase; letter-spacing:0.8px; opacity:0.85; font-weight:700;">Growell Therapy Hub</span>
+                    <h2 id="pClientName" style="margin:2px 0 4px; font-size:21px; font-weight:800;">Child Name</h2>
+                    <p id="pClientMeta" style="margin:0; font-size:13px; opacity:0.92;">Age | Diagnosis</p>
+                </div>
+            </div>
+            <div class="dept-chips-bar" id="pEnrolledDeptsBar"></div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+            <div style="font-size:14px; font-weight:800; color:var(--text);">Lesson Plan & Progress</div>
+            <div style="display:flex; align-items:center; gap:6px;">
+                <label style="font-size:12.5px; font-weight:700; color:var(--muted);">Month:</label>
+                <input type="month" id="pMonthPicker" onchange="renderParentUnifiedView()" style="padding:6px 10px; border:1.5px solid var(--border); border-radius:10px; background:white; font-weight:600;">
+            </div>
+        </div>
+
+        <div class="filter-pills" id="pDeptFilterPills"></div>
+
+        <!-- ALL DEPARTMENTS UNIFIED CONTAINER (CLEAN 5-COLUMN TABLE) -->
+        <div id="pUnifiedDepartmentsContainer"></div>
+
+        <!-- PARENT FEEDBACK & REVIEW SECTION -->
+        <div class="card">
+            <div class="section-title"><span>✍️ Share Home Feedback / Review</span></div>
+            <div style="background:#f0fdf4; padding:14px; border-radius:12px; margin-bottom:14px; border:1px solid #bbf7d0;">
+                <div class="input-group">
+                    <label>Parent Name</label>
+                    <input type="text" id="pReviewAuthor" placeholder="Enter your name">
+                </div>
+                <div class="input-group">
+                    <label>Write Observation / Feedback</label>
+                    <textarea id="pReviewText" rows="3" placeholder="Share improvements noticed at home or feedback for the therapists..."></textarea>
+                </div>
+                <button class="btn" onclick="submitParentReview()">Submit Feedback</button>
+            </div>
+            <div id="pReviewsList"></div>
+        </div>
+    </div>
+
+
+    <!-- BOTTOM NAVIGATION: THERAPIST -->
+    <div id="therapistNav" class="bottom-nav hidden">
+        <button id="tNavHome" class="nav-item active" onclick="switchTherapistTab('home')">
+            <span>🏠</span>Home
+        </button>
+        <button id="tNavDept" class="nav-item" onclick="switchTherapistTab('dept')">
+            <span>📂</span>Departments
+        </button>
+    </div>
+
+    <script>
+        // ==========================================
+        // SUPABASE CLOUD CONFIGURATION
+        // ==========================================
+        const SUPABASE_URL = 'https://jzrnqnsxvrknitmjgmxz.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_Z6-nxjkf5lysc-OFHtB80w_eSLqxVzD';
+        const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        const DEPARTMENTS = [
+            { id: 'speech', name: 'Speech Therapy', icon: '🗣️', bg: '#e0f2fe', color: '#0369a1' },
+            { id: 'ot', name: 'Occupational Therapy (OT)', icon: '✋', bg: '#fef3c7', color: '#b45309' },
+            { id: 'physio', name: 'Physiotherapy', icon: '🏃‍♂️', bg: '#dcfce7', color: '#15803d' },
+            { id: 'behavior', name: 'Behavioral Therapy', icon: '🧩', bg: '#f3e8ff', color: '#7e22ce' },
+            { id: 'special', name: 'Special Education', icon: '📚', bg: '#ffe4e6', color: '#be123c' },
+            { id: 'sensory', name: 'Sensory Integration', icon: '🌈', bg: '#ccfbf1', color: '#0f766e' }
+        ];
+
+        let loginMode = 'parent';
+        let role = null;
+        let selectedDeptId = 'speech';
+        let selectedClientId = null;
+        let editingClientId = null;
+        let activeParentCode = null;
+        let clientsList = [];
+
+        let parentMatchedProfiles = [];
+        let parentDeptFilter = 'ALL';
+
+        const today = new Date();
+        const curMonth = today.toISOString().slice(0, 7);
+        const curDate = today.toISOString().slice(0, 10);
+
+        // ==========================================
+        // CLEAN 5-COLUMN TABLE BUILDER (NO WATERMARK)
+        // ==========================================
+        function buildCleanLessonPlanTableHtml(plans, monthStr, isEditable) {
+            const rowsHtml = plans.length === 0
+                ? `<tr><td colspan="${isEditable ? 6 : 5}" style="text-align:center; color:#64748b; padding:24px;">No lesson plan entries added for ${monthStr} yet.</td></tr>`
+                : plans.map((row, idx) => `
+                    <tr>
+                        <td><strong>${row.skill || '-'}</strong></td>
+                        <td>${row.baseline || '-'}</td>
+                        <td>${row.goal || '-'}</td>
+                        <td>${row.activity || '-'}</td>
+                        <td>${row.reinforcement || '-'}</td>
+                        ${isEditable ? `<td style="text-align:center;"><button class="del-btn" onclick="deleteLessonPlanRow(${idx})">✕</button></td>` : ''}
+                    </tr>
+                `).join('');
+
+            return `
+                <div class="lp-table-wrap">
+                    <table class="lp-table">
+                        <thead>
+                            <tr>
+                                <th style="width:17%;">SKILLS</th>
+                                <th style="width:20%;">BASELINE</th>
+                                <th style="width:23%;">GOALS</th>
+                                <th style="width:22%;">ACTIVITY</th>
+                                <th style="width:18%;">REINFORCEMENT</th>
+                                ${isEditable ? `<th style="width:48px;">DEL</th>` : ''}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // CLOUD DATABASE HELPERS
+        // ==========================================
+        async function loadAllClientsFromCloud() {
+            const { data, error } = await sb
+                .from('clients')
+                .select('*')
+                .order('created_at', { ascending: true });
+
+            if (error) {
+                console.error('Supabase load error:', error);
+                alert('Cloud sync error: ' + error.message);
+                return false;
+            }
+            clientsList = (data || []).map(c => ({
+                ...c,
+                records: c.records || {},
+                reviews: c.reviews || []
+            }));
+            return true;
+        }
+
+        async function upsertClientToCloud(clientObj) {
+            const payload = {
+                id: clientObj.id,
+                name: clientObj.name,
+                age: clientObj.age,
+                dept: clientObj.dept,
+                diagnosis: clientObj.diagnosis,
+                parent_code: clientObj.parent_code,
+                records: clientObj.records || {},
+                reviews: clientObj.reviews || []
+            };
+            const { error } = await sb.from('clients').upsert(payload);
+            if (error) {
+                alert('Save failed: ' + error.message);
+                return false;
+            }
+            return true;
+        }
+
+        async function refreshCloudData() {
+            await loadAllClientsFromCloud();
+            renderTherapistHome();
+        }
+
+        async function fetchParentUnifiedProfiles(code) {
+            const { data: codeMatches, error } = await sb
+                .from('clients')
+                .select('*')
+                .eq('parent_code', code);
+
+            if (error) throw error;
+            if (!codeMatches || codeMatches.length === 0) return [];
+
+            const childNameLower = (codeMatches[0].name || '').trim().toLowerCase();
+            const { data: allData } = await sb.from('clients').select('*');
+            const combined = (allData || []).filter(c =>
+                (c.parent_code || '').toUpperCase() === code ||
+                (childNameLower && (c.name || '').trim().toLowerCase() === childNameLower)
+            );
+
+            return combined.map(c => ({
+                ...c,
+                records: c.records || {},
+                reviews: c.reviews || []
+            }));
+        }
+
+        async function refreshParentCloudData() {
+            if (!activeParentCode) return;
+            try {
+                const profiles = await fetchParentUnifiedProfiles(activeParentCode);
+                if (profiles.length > 0) {
+                    parentMatchedProfiles = profiles;
+                    renderParentUnifiedView();
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        // ==========================================
+        // LOGIN & AUTHENTICATION
+        // ==========================================
+        function selectLoginMode(mode) {
+            loginMode = mode;
+            document.getElementById('tabRoleTherapist').classList.toggle('active', mode === 'therapist');
+            document.getElementById('tabRoleParent').classList.toggle('active', mode === 'parent');
+            document.getElementById('therapistLoginFields').classList.toggle('hidden', mode !== 'therapist');
+            document.getElementById('parentLoginFields').classList.toggle('hidden', mode !== 'parent');
+        }
+
+        async function handleLogin() {
+            const btn = document.getElementById('loginSubmitBtn');
+            btn.disabled = true;
+            btn.innerText = 'Connecting...';
+
+            if (loginMode === 'therapist') {
+                const u = document.getElementById('loginUser').value.trim().toLowerCase();
+                const p = document.getElementById('loginPass').value.trim();
+
+                if (u !== 'therapist' || p !== '123') {
+                    alert('Invalid Therapist ID or Password');
+                    btn.disabled = false;
+                    btn.innerText = 'Continue to Portal →';
+                    return;
+                }
+
+                const ok = await loadAllClientsFromCloud();
+                btn.disabled = false;
+                btn.innerText = 'Continue to Portal →';
+                if (!ok) return;
+
+                role = 'therapist';
+                document.getElementById('loginView').classList.add('hidden');
+                document.getElementById('appHeader').classList.remove('hidden');
+                document.getElementById('headerSubtitle').innerText = 'Growell Clinical Workspace';
+                document.getElementById('therapistNav').classList.remove('hidden');
+                switchTherapistTab('home');
+
+            } else {
+                const code = document.getElementById('loginParentCode').value.trim().toUpperCase();
+                if (!code) {
+                    alert('Please enter your child access code');
+                    btn.disabled = false;
+                    btn.innerText = 'Continue to Portal →';
+                    return;
+                }
+
+                try {
+                    const profiles = await fetchParentUnifiedProfiles(code);
+                    btn.disabled = false;
+                    btn.innerText = 'Continue to Portal →';
+
+                    if (!profiles || profiles.length === 0) {
+                        alert('Invalid Child Access Code. Please check with your therapist.');
+                        return;
+                    }
+
+                    parentMatchedProfiles = profiles;
+                    activeParentCode = code;
+                    parentDeptFilter = 'ALL';
+                    role = 'parent';
+
+                    document.getElementById('loginView').classList.add('hidden');
+                    document.getElementById('appHeader').classList.remove('hidden');
+                    document.getElementById('headerSubtitle').innerText = 'Growell Parent Portal';
+                    openParentUnifiedPortal();
+                } catch (err) {
+                    btn.disabled = false;
+                    btn.innerText = 'Continue to Portal →';
+                    alert('Connection error: ' + err.message);
+                }
+            }
+        }
+
+        function logout() {
+            role = null;
+            activeParentCode = null;
+            selectedClientId = null;
+            parentMatchedProfiles = [];
+            hideAllSections();
+            document.getElementById('appHeader').classList.add('hidden');
+            document.getElementById('therapistNav').classList.add('hidden');
+            document.getElementById('loginView').classList.remove('hidden');
+            document.getElementById('loginPass').value = '';
+            document.getElementById('loginParentCode').value = '';
+        }
+
+        function hideAllSections() {
+            const ids = [
+                'therapistHomeView', 'therapistDeptView', 'deptClientsView',
+                'clientFormView', 'therapistClientWorkspace', 'parentClientDetailView'
+            ];
+            ids.forEach(id => document.getElementById(id).classList.add('hidden'));
+        }
+
+        // ==========================================
+        // THERAPIST NAVIGATION & CLIENT MANAGEMENT
+        // ==========================================
+        function switchTherapistTab(tab) {
+            hideAllSections();
+            document.getElementById('tNavHome').classList.remove('active');
+            document.getElementById('tNavDept').classList.remove('active');
+
+            if (tab === 'home') {
+                document.getElementById('tNavHome').classList.add('active');
+                document.getElementById('therapistHomeView').classList.remove('hidden');
+                renderTherapistHome();
+            } else {
+                document.getElementById('tNavDept').classList.add('active');
+                document.getElementById('therapistDeptView').classList.remove('hidden');
+                renderDeptFolders();
+            }
+        }
+
+        function renderFolderCardsHtml() {
+            return DEPARTMENTS.map(d => {
+                const count = clientsList.filter(c => c.dept === d.id).length;
+                return `
+                    <div class="folder-card" onclick="openDeptClients('${d.id}')">
+                        <div class="folder-icon-wrap" style="background:${d.bg}; color:${d.color};">${d.icon}</div>
+                        <span class="folder-title">${d.name}</span>
+                        <span class="folder-count">${count} Enrolled</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderTherapistHome() {
+            const uniqueCodes = new Set(clientsList.map(c => (c.parent_code || c.id).toUpperCase()));
+            document.getElementById('statTotalClients').innerText = uniqueCodes.size;
+            document.getElementById('homeDeptFolderGrid').innerHTML = renderFolderCardsHtml();
+
+            const revBox = document.getElementById('therapistHomeReviews');
+            let allRevs = [];
+            clientsList.forEach(c => {
+                (c.reviews || []).forEach(r => allRevs.push({ ...r, clientName: c.name }));
+            });
+
+            if (allRevs.length === 0) {
+                revBox.innerHTML = `<p style="font-size:13px; color:var(--muted); margin:0;">No parent reviews submitted yet.</p>`;
+            } else {
+                revBox.innerHTML = allRevs.slice().reverse().slice(0, 5).map(r => `
+                    <div class="review-item">
+                        <div class="log-meta"><span>👦 ${r.clientName} (by ${r.author})</span><span>${r.date}</span></div>
+                        <p class="log-text">${r.text}</p>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function renderDeptFolders() {
+            document.getElementById('deptFolderGrid').innerHTML = renderFolderCardsHtml();
+        }
+
+        function openDeptClients(deptId) {
+            selectedDeptId = deptId;
+            const dept = DEPARTMENTS.find(d => d.id === deptId);
+            hideAllSections();
+            document.getElementById('deptClientsView').classList.remove('hidden');
+            document.getElementById('deptClientsHeading').innerText = `${dept.icon} ${dept.name} — Children`;
+
+            const list = clientsList.filter(c => c.dept === deptId);
+            const container = document.getElementById('deptClientsList');
+
+            if (list.length === 0) {
+                container.innerHTML = `<div class="card" style="text-align:center; color:var(--muted);">No children enrolled in this department yet.</div>`;
+                return;
+            }
+
+            container.innerHTML = list.map(c => `
+                <div class="client-card">
+                    <div class="client-info" onclick="openTherapistClientWorkspace('${c.id}')">
+                        <h3>${c.name}</h3>
+                        <p>Age: ${c.age || 'N/A'} • ${c.diagnosis || 'Active Therapy'}</p>
+                        <span class="code-pill">🔑 Unified Code: ${c.parent_code || 'Not Set'}</span>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-end;">
+                        <button class="btn btn-sm" onclick="openTherapistClientWorkspace('${c.id}')">Open Table →</button>
+                        <div style="display:flex; gap:6px;">
+                            <button class="btn btn-sm btn-outline" style="padding:4px 8px; font-size:11px;" onclick="openClientForm('${c.id}')">Edit</button>
+                            <button class="btn btn-sm btn-danger" style="padding:4px 8px; font-size:11px;" onclick="deleteClientRecord('${c.id}')">Delete</button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function openClientForm(clientId = null) {
+            editingClientId = clientId;
+            hideAllSections();
+            document.getElementById('clientFormView').classList.remove('hidden');
+
+            document.getElementById('inClientDept').innerHTML = DEPARTMENTS.map(d =>
+                `<option value="${d.id}">${d.name}</option>`
+            ).join('');
+
+            const linkBox = document.getElementById('linkExistingChildBox');
+            const linkSelect = document.getElementById('linkExistingSelect');
+
+            if (clientId) {
+                linkBox.classList.add('hidden');
+                const c = clientsList.find(item => item.id === clientId);
+                document.getElementById('clientFormTitle').innerText = 'Edit Child Profile';
+                document.getElementById('inClientName').value = c.name || '';
+                document.getElementById('inClientAge').value = c.age || '';
+                document.getElementById('inClientDept').value = c.dept || selectedDeptId;
+                document.getElementById('inClientDiag').value = c.diagnosis || '';
+                document.getElementById('inParentCode').value = c.parent_code || '';
+            } else {
+                linkBox.classList.remove('hidden');
+                const seen = new Set();
+                let opts = `<option value="">-- New Child (Create Fresh Code) --</option>`;
+                clientsList.forEach(c => {
+                    const key = (c.parent_code || c.id).toUpperCase();
+                    if (!seen.has(key)) {
+                        seen.add(key);
+                        opts += `<option value="${c.id}">${c.name} (Code: ${c.parent_code})</option>`;
+                    }
+                });
+                linkSelect.innerHTML = opts;
+
+                document.getElementById('clientFormTitle').innerText = 'Add / Link Child';
+                document.getElementById('inClientName').value = '';
+                document.getElementById('inClientAge').value = '';
+                document.getElementById('inClientDept').value = selectedDeptId;
+                document.getElementById('inClientDiag').value = '';
+                document.getElementById('inParentCode').value = 'KP' + Math.floor(100 + Math.random() * 900);
+            }
+        }
+
+        function autofillFromExistingChild() {
+            const existingId = document.getElementById('linkExistingSelect').value;
+            if (!existingId) {
+                document.getElementById('inClientName').value = '';
+                document.getElementById('inClientAge').value = '';
+                document.getElementById('inClientDiag').value = '';
+                document.getElementById('inParentCode').value = 'KP' + Math.floor(100 + Math.random() * 900);
+                return;
+            }
+            const c = clientsList.find(item => item.id === existingId);
+            if (c) {
+                document.getElementById('inClientName').value = c.name || '';
+                document.getElementById('inClientAge').value = c.age || '';
+                document.getElementById('inClientDiag').value = c.diagnosis || '';
+                document.getElementById('inParentCode').value = c.parent_code || '';
+            }
+        }
+
+        function cancelClientForm() {
+            if (editingClientId && selectedClientId === editingClientId) {
+                openTherapistClientWorkspace(editingClientId);
+            } else {
+                openDeptClients(selectedDeptId);
+            }
+        }
+
+        async function saveClientForm() {
+            const name = document.getElementById('inClientName').value.trim();
+            const age = document.getElementById('inClientAge').value.trim();
+            const dept = document.getElementById('inClientDept').value;
+            const diagnosis = document.getElementById('inClientDiag').value.trim();
+            const parent_code = document.getElementById('inParentCode').value.trim().toUpperCase();
+
+            if (!name) { alert('Enter child name'); return; }
+            if (!parent_code) { alert('Enter a Parent Access Code'); return; }
+
+            const btn = document.getElementById('saveClientBtn');
+            btn.disabled = true;
+            btn.innerText = 'Saving...';
+
+            let clientObj;
+            if (editingClientId) {
+                clientObj = clientsList.find(c => c.id === editingClientId);
+                clientObj.name = name;
+                clientObj.age = age || 'N/A';
+                clientObj.dept = dept;
+                clientObj.diagnosis = diagnosis;
+                clientObj.parent_code = parent_code;
+            } else {
+                clientObj = {
+                    id: 'cl_' + Date.now(),
+                    name,
+                    age: age || 'N/A',
+                    dept,
+                    diagnosis,
+                    parent_code,
+                    records: {},
+                    reviews: []
+                };
+                clientsList.push(clientObj);
+            }
+
+            const ok = await upsertClientToCloud(clientObj);
+            btn.disabled = false;
+            btn.innerText = 'Save Child Profile';
+
+            if (!ok) return;
+
+            selectedDeptId = dept;
+            if (editingClientId && selectedClientId === editingClientId) {
+                openTherapistClientWorkspace(editingClientId);
+            } else {
+                openDeptClients(dept);
+            }
+        }
+
+        async function deleteClientRecord(clientId) {
+            const c = clientsList.find(item => item.id === clientId);
+            if (!c) return;
+            if (!confirm(`Are you sure you want to permanently delete "${c.name}" and all their records?`)) return;
+
+            const { error } = await sb.from('clients').delete().eq('id', clientId);
+            if (error) {
+                alert('Delete failed: ' + error.message);
+                return;
+            }
+
+            clientsList = clientsList.filter(item => item.id !== clientId);
+            selectedClientId = null;
+            openDeptClients(selectedDeptId);
+        }
+
+        // ==========================================
+        // THERAPIST WORKSPACE (CLEAN 5-COLUMN TABLE)
+        // ==========================================
+        function openTherapistClientWorkspace(clientId) {
+            selectedClientId = clientId;
+            const client = clientsList.find(c => c.id === clientId);
+            hideAllSections();
+            document.getElementById('therapistClientWorkspace').classList.remove('hidden');
+
+            document.getElementById('tClientName').innerText = client.name;
+            document.getElementById('tClientMeta').innerText = `Age: ${client.age} | ${client.diagnosis || 'Therapy Enrolled'}`;
+            document.getElementById('tClientCodeDisplay').innerText = `🔑 Unified Parent Code: ${client.parent_code || 'Not Set'}`;
+
+            document.getElementById('tWorkspaceDeptSelect').innerHTML = DEPARTMENTS.map(d =>
+                `<option value="${d.id}" ${d.id === selectedDeptId ? 'selected' : ''}>${d.icon} ${d.name}</option>`
+            ).join('');
+
+            document.getElementById('tMonthPicker').value = curMonth;
+            document.getElementById('tProgDate').value = curDate;
+            renderTherapistWorkspace();
+        }
+
+        function getWorkspaceKey(monthId, deptId) {
+            return `${monthId}_${deptId}`;
+        }
+
+        function renderTherapistWorkspace() {
+            const client = clientsList.find(c => c.id === selectedClientId);
+            const m = document.getElementById('tMonthPicker').value || curMonth;
+            const d = document.getElementById('tWorkspaceDeptSelect').value;
+            const key = getWorkspaceKey(m, d);
+
+            if (!client.records[key]) client.records[key] = { plans: [], progress: [] };
+            const rec = client.records[key];
+
+            document.getElementById('therapistLessonTableContainer').innerHTML = buildCleanLessonPlanTableHtml(
+                rec.plans || [],
+                m,
+                true
+            );
+
+            const progDiv = document.getElementById('tProgressList');
+            if (rec.progress.length === 0) {
+                progDiv.innerHTML = `<p style="font-size:13px; color:var(--muted); text-align:center;">No progress notes added for this month.</p>`;
+            } else {
+                const sorted = [...rec.progress].sort((a, b) => b.date.localeCompare(a.date));
+                progDiv.innerHTML = sorted.map(p => `
+                    <div class="log-item">
+                        <div class="log-meta">
+                            <span>📅 ${p.date}</span>
+                            <button class="del-btn" onclick="deleteProgressNote('${p.id}')">Remove</button>
+                        </div>
+                        <p class="log-text">${p.note}</p>
+                    </div>
+                `).join('');
+            }
+
+            const revDiv = document.getElementById('tClientReviewsList');
+            const revs = client.reviews || [];
+            if (revs.length === 0) {
+                revDiv.innerHTML = `<p style="font-size:13px; color:var(--muted);">No parent reviews for this child yet.</p>`;
+            } else {
+                revDiv.innerHTML = revs.slice().reverse().map(r => `
+                    <div class="review-item">
+                        <div class="log-meta"><span>👤 ${r.author}</span><span>${r.date}</span></div>
+                        <p class="log-text">${r.text}</p>
+                    </div>
+                `).join('');
+            }
+        }
+
+        async function addLessonPlanRow() {
+            const skill = document.getElementById('lpSkill').value.trim();
+            const baseline = document.getElementById('lpBaseline').value.trim();
+            const goal = document.getElementById('lpGoal').value.trim();
+            const activity = document.getElementById('lpActivity').value.trim();
+            const reinforcement = document.getElementById('lpReinforcement').value.trim();
+
+            if (!skill || !goal) { alert('Please enter at least SKILLS and GOALS'); return; }
+
+            const client = clientsList.find(c => c.id === selectedClientId);
+            const m = document.getElementById('tMonthPicker').value || curMonth;
+            const d = document.getElementById('tWorkspaceDeptSelect').value;
+            const key = getWorkspaceKey(m, d);
+
+            client.records[key].plans.push({
+                skill,
+                baseline: baseline || '-',
+                goal,
+                activity: activity || '-',
+                reinforcement: reinforcement || '-'
+            });
+
+            await upsertClientToCloud(client);
+            document.getElementById('lpSkill').value = '';
+            document.getElementById('lpBaseline').value = '';
+            document.getElementById('lpGoal').value = '';
+            document.getElementById('lpActivity').value = '';
+            document.getElementById('lpReinforcement').value = '';
+            renderTherapistWorkspace();
+        }
+
+        async function deleteLessonPlanRow(idx) {
+            const client = clientsList.find(c => c.id === selectedClientId);
+            const m = document.getElementById('tMonthPicker').value || curMonth;
+            const d = document.getElementById('tWorkspaceDeptSelect').value;
+            const key = getWorkspaceKey(m, d);
+            client.records[key].plans.splice(idx, 1);
+            await upsertClientToCloud(client);
+            renderTherapistWorkspace();
+        }
+
+        async function saveProgressNote() {
+            const date = document.getElementById('tProgDate').value;
+            const note = document.getElementById('tProgNote').value.trim();
+            if (!date || !note) { alert('Select date and write progress note'); return; }
+
+            const client = clientsList.find(c => c.id === selectedClientId);
+            const m = document.getElementById('tMonthPicker').value || curMonth;
+            const d = document.getElementById('tWorkspaceDeptSelect').value;
+            const key = getWorkspaceKey(m, d);
+
+            client.records[key].progress.push({ id: 'pr_' + Date.now(), date, note });
+            await upsertClientToCloud(client);
+            document.getElementById('tProgNote').value = '';
+            renderTherapistWorkspace();
+        }
+
+        async function deleteProgressNote(id) {
+            const client = clientsList.find(c => c.id === selectedClientId);
+            const m = document.getElementById('tMonthPicker').value || curMonth;
+            const d = document.getElementById('tWorkspaceDeptSelect').value;
+            const key = getWorkspaceKey(m, d);
+            client.records[key].progress = client.records[key].progress.filter(p => p.id !== id);
+            await upsertClientToCloud(client);
+            renderTherapistWorkspace();
+        }
+
+        // ==========================================
+        // PARENT UNIFIED PORTAL (ALL DEPARTMENTS AT ONCE)
+        // ==========================================
+        function openParentUnifiedPortal() {
+            hideAllSections();
+            document.getElementById('parentClientDetailView').classList.remove('hidden');
+            document.getElementById('pMonthPicker').value = curMonth;
+            renderParentUnifiedView();
+        }
+
+        function setParentDeptFilter(deptId) {
+            parentDeptFilter = deptId;
+            renderParentUnifiedView();
+        }
+
+        function renderParentUnifiedView() {
+            if (!parentMatchedProfiles || parentMatchedProfiles.length === 0) return;
+
+            const primaryProfile = parentMatchedProfiles[0];
+            const m = document.getElementById('pMonthPicker').value || curMonth;
+
+            document.getElementById('pClientName').innerText = primaryProfile.name;
+            document.getElementById('pClientMeta').innerText = `Age: ${primaryProfile.age || 'N/A'} • ${primaryProfile.diagnosis || 'Growell Therapy Program'}`;
+
+            const activeDeptIds = new Set();
+            parentMatchedProfiles.forEach(prof => {
+                if (prof.dept) activeDeptIds.add(prof.dept);
+                Object.keys(prof.records || {}).forEach(k => {
+                    if (k === '_sessionsInfo') return;
+                    const parts = k.split('_');
+                    if (parts[1]) {
+                        const rec = prof.records[k];
+                        if ((rec.plans && rec.plans.length > 0) || (rec.progress && rec.progress.length > 0)) {
+                            activeDeptIds.add(parts[1]);
+                        }
+                    }
+                });
+            });
+
+            const enrolledDepts = DEPARTMENTS.filter(d => activeDeptIds.has(d.id));
+
+            document.getElementById('pEnrolledDeptsBar').innerHTML = enrolledDepts.map(d =>
+                `<span class="dept-chip">${d.icon} ${d.name}</span>`
+            ).join('');
+
+            const pillsHtml = [
+                `<button class="filter-pill ${parentDeptFilter === 'ALL' ? 'active' : ''}" onclick="setParentDeptFilter('ALL')">🌟 All Departments (${enrolledDepts.length})</button>`,
+                ...enrolledDepts.map(d =>
+                    `<button class="filter-pill ${parentDeptFilter === d.id ? 'active' : ''}" onclick="setParentDeptFilter('${d.id}')">${d.icon} ${d.name}</button>`
+                )
+            ].join('');
+            document.getElementById('pDeptFilterPills').innerHTML = pillsHtml;
+
+            const deptsToDisplay = parentDeptFilter === 'ALL'
+                ? enrolledDepts
+                : enrolledDepts.filter(d => d.id === parentDeptFilter);
+
+            const container = document.getElementById('pUnifiedDepartmentsContainer');
+
+            if (deptsToDisplay.length === 0) {
+                container.innerHTML = `<div class="card" style="text-align:center; color:var(--muted);">No therapy records found for this selection.</div>`;
+            } else {
+                container.innerHTML = deptsToDisplay.map(dept => {
+                    const key = getWorkspaceKey(m, dept.id);
+                    let mergedPlans = [];
+                    let mergedProgress = [];
+
+                    parentMatchedProfiles.forEach(prof => {
+                        const rec = (prof.records && prof.records[key]) ? prof.records[key] : null;
+                        if (rec) {
+                            if (Array.isArray(rec.plans)) mergedPlans = mergedPlans.concat(rec.plans);
+                            if (Array.isArray(rec.progress)) mergedProgress = mergedProgress.concat(rec.progress);
+                        }
+                    });
+
+                    const tableHtml = buildCleanLessonPlanTableHtml(mergedPlans, m, false);
+
+                    const sortedProg = [...mergedProgress].sort((a, b) => b.date.localeCompare(a.date));
+                    const progHtml = sortedProg.length === 0
+                        ? `<p style="font-size:13px; color:var(--muted); margin:0;">No session progress notes for ${m} yet.</p>`
+                        : sortedProg.map(pr => `
+                            <div class="log-item">
+                                <div class="log-meta"><span>📅 Session Date: ${pr.date}</span></div>
+                                <p class="log-text">${pr.note}</p>
+                            </div>
+                        `).join('');
+
+                    return `
+                        <div class="parent-dept-block">
+                            <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
+                                <div class="folder-icon-wrap" style="background:${dept.bg}; color:${dept.color}; margin:0; width:38px; height:38px; font-size:19px;">${dept.icon}</div>
+                                <div>
+                                    <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--primary);">${dept.name}</h3>
+                                    <span style="font-size:11.5px; color:var(--muted); font-weight:600;">Month: ${m}</span>
+                                </div>
+                            </div>
+                            ${tableHtml}
+                            <div style="margin-top:16px;">
+                                <div style="font-size:13px; font-weight:800; color:#14532d; margin-bottom:8px; text-transform:uppercase;">📈 Therapist Session Notes</div>
+                                ${progHtml}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            let allReviews = [];
+            const seenRevIds = new Set();
+            parentMatchedProfiles.forEach(prof => {
+                (prof.reviews || []).forEach(r => {
+                    if (!seenRevIds.has(r.id)) {
+                        seenRevIds.add(r.id);
+                        allReviews.push(r);
+                    }
+                });
+            });
+
+            const revDiv = document.getElementById('pReviewsList');
+            if (allReviews.length === 0) {
+                revDiv.innerHTML = `<p style="font-size:13px; color:var(--muted);">No reviews added yet. Share your feedback above!</p>`;
+            } else {
+                revDiv.innerHTML = allReviews.slice().reverse().map(r => `
+                    <div class="review-item">
+                        <div class="log-meta"><span>👤 ${r.author}</span><span>${r.date}</span></div>
+                        <p class="log-text">${r.text}</p>
+                    </div>
+                `).join('');
+            }
+        }
+
+        async function submitParentReview() {
+            const author = document.getElementById('pReviewAuthor').value.trim() || 'Parent';
+            const text = document.getElementById('pReviewText').value.trim();
+            if (!text) { alert('Please write your review before submitting'); return; }
+
+            const primaryProfile = parentMatchedProfiles[0];
+            if (!primaryProfile) return;
+
+            if (!primaryProfile.reviews) primaryProfile.reviews = [];
+            primaryProfile.reviews.push({
+                id: 'rev_' + Date.now(),
+                author,
+                text,
+                date: curDate
+            });
+
+            await upsertClientToCloud(primaryProfile);
+            document.getElementById('pReviewText').value = '';
+            renderParentUnifiedView();
+        }
+    </script>
+</body>
+</html>
