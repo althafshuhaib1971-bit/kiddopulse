@@ -1,0 +1,819 @@
+    <script>
+        // ==========================================
+        // SUPABASE CLOUD CONFIGURATION
+        // ==========================================
+        const SUPABASE_URL = 'https://jzrnqnsxvrknitmjgmxz.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_Z6-nxjkf5lysc-OFHtB80w_eSLqxVzD';
+        const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        const DEPARTMENTS = [
+            { id: 'speech', name: 'Speech Therapy', icon: '🗣️', bg: '#e0f2fe', color: '#0369a1' },
+            { id: 'ot', name: 'Occupational Therapy (OT)', icon: '✋', bg: '#fef3c7', color: '#b45309' },
+            { id: 'physio', name: 'Physiotherapy', icon: '🏃‍♂️', bg: '#dcfce7', color: '#15803d' },
+            { id: 'behavior', name: 'Behavioral Therapy', icon: '🧩', bg: '#f3e8ff', color: '#7e22ce' },
+            { id: 'special', name: 'Special Education', icon: '📚', bg: '#ffe4e6', color: '#be123c' },
+            { id: 'sensory', name: 'Sensory Integration', icon: '🌈', bg: '#ccfbf1', color: '#0f766e' }
+        ];
+
+        let loginMode = 'parent';
+        let role = null;
+        let selectedDeptId = 'speech';
+        let selectedClientId = null;
+        let editingClientId = null;
+        let activeParentCode = null;
+        let clientsList = [];
+
+        let parentMatchedProfiles = [];
+        let parentDeptFilter = 'ALL';
+
+        const today = new Date();
+        const curMonth = today.toISOString().slice(0, 7);
+        const curDate = today.toISOString().slice(0, 10);
+
+        // ==========================================
+        // CLEAN 5-COLUMN TABLE BUILDER
+        // ==========================================
+        function buildCleanLessonPlanTableHtml(plans, monthStr, isEditable) {
+            const safePlans = Array.isArray(plans) ? plans : [];
+            const rowsHtml = safePlans.length === 0
+                ? `<tr><td colspan="${isEditable ? 6 : 5}" style="text-align:center; color:#64748b; padding:24px;">No lesson plan entries added for ${monthStr} yet.</td></tr>`
+                : safePlans.map((row, idx) => `
+                    <tr>
+                        <td><strong>${row.skill || '-'}</strong></td>
+                        <td>${row.baseline || '-'}</td>
+                        <td>${row.goal || '-'}</td>
+                        <td>${row.activity || '-'}</td>
+                        <td>${row.reinforcement || '-'}</td>
+                        ${isEditable ? `<td style="text-align:center;"><button class="del-btn" onclick="deleteLessonPlanRow(${idx})">✕</button></td>` : ''}
+                    </tr>
+                `).join('');
+
+            return `
+                <div class="lp-table-wrap">
+                    <table class="lp-table">
+                        <thead>
+                            <tr>
+                                <th style="width:17%;">SKILLS</th>
+                                <th style="width:20%;">BASELINE</th>
+                                <th style="width:23%;">GOALS</th>
+                                <th style="width:22%;">ACTIVITY</th>
+                                <th style="width:18%;">REINFORCEMENT</th>
+                                ${isEditable ? `<th style="width:48px;">DEL</th>` : ''}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // CLOUD DATABASE HELPERS (STRICT ISOLATION)
+        // ==========================================
+        async function loadAllClientsFromCloud() {
+            const { data, error } = await sb
+                .from('clients')
+                .select('*')
+                .order('created_at', { ascending: true });
+
+            if (error) {
+                console.error('Supabase load error:', error);
+                alert('Cloud sync error: ' + error.message);
+                return false;
+            }
+            clientsList = (data || []).map(c => ({
+                ...c,
+                records: c.records && typeof c.records === 'object' ? JSON.parse(JSON.stringify(c.records)) : {},
+                reviews: Array.isArray(c.reviews) ? JSON.parse(JSON.stringify(c.reviews)) : []
+            }));
+            return true;
+        }
+
+        async function insertNewClientToCloud(clientObj) {
+            const payload = {
+                id: clientObj.id,
+                name: clientObj.name,
+                age: clientObj.age,
+                dept: clientObj.dept,
+                diagnosis: clientObj.diagnosis,
+                parent_code: clientObj.parent_code,
+                records: {},
+                reviews: []
+            };
+            const { error } = await sb.from('clients').insert([payload]);
+            if (error) {
+                alert('Create failed: ' + error.message);
+                return false;
+            }
+            return true;
+        }
+
+        async function updateExistingClientInCloud(clientObj) {
+            const payload = {
+                name: clientObj.name,
+                age: clientObj.age,
+                dept: clientObj.dept,
+                diagnosis: clientObj.diagnosis,
+                parent_code: clientObj.parent_code,
+                records: clientObj.records || {},
+                reviews: clientObj.reviews || []
+            };
+            const { error } = await sb
+                .from('clients')
+                .update(payload)
+                .eq('id', clientObj.id);
+
+            if (error) {
+                alert('Update failed: ' + error.message);
+                return false;
+            }
+            return true;
+        }
+
+        async function refreshCloudData() {
+            await loadAllClientsFromCloud();
+            renderTherapistHome();
+        }
+
+        async function fetchParentUnifiedProfiles(code) {
+            const { data: codeMatches, error } = await sb
+                .from('clients')
+                .select('*')
+                .eq('parent_code', code);
+
+            if (error) throw error;
+            if (!codeMatches || codeMatches.length === 0) return [];
+
+            return codeMatches.map(c => ({
+                ...c,
+                records: c.records || {},
+                reviews: c.reviews || []
+            }));
+        }
+
+        async function refreshParentCloudData() {
+            if (!activeParentCode) return;
+            try {
+                const profiles = await fetchParentUnifiedProfiles(activeParentCode);
+                if (profiles.length > 0) {
+                    parentMatchedProfiles = profiles;
+                    renderParentUnifiedView();
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        // ==========================================
+        // LOGIN & AUTHENTICATION
+        // ==========================================
+        function selectLoginMode(mode) {
+            loginMode = mode;
+            document.getElementById('tabRoleTherapist').classList.toggle('active', mode === 'therapist');
+            document.getElementById('tabRoleParent').classList.toggle('active', mode === 'parent');
+            document.getElementById('therapistLoginFields').classList.toggle('hidden', mode !== 'therapist');
+            document.getElementById('parentLoginFields').classList.toggle('hidden', mode !== 'parent');
+        }
+
+        async function handleLogin() {
+            const btn = document.getElementById('loginSubmitBtn');
+            btn.disabled = true;
+            btn.innerText = 'Connecting...';
+
+            if (loginMode === 'therapist') {
+                const u = document.getElementById('loginUser').value.trim().toLowerCase();
+                const p = document.getElementById('loginPass').value.trim();
+
+                if (u !== 'therapist' || p !== '123') {
+                    alert('Invalid Therapist ID or Password');
+                    btn.disabled = false;
+                    btn.innerText = 'Continue to Portal →';
+                    return;
+                }
+
+                const ok = await loadAllClientsFromCloud();
+                btn.disabled = false;
+                btn.innerText = 'Continue to Portal →';
+                if (!ok) return;
+
+                role = 'therapist';
+                document.getElementById('loginView').classList.add('hidden');
+                document.getElementById('appHeader').classList.remove('hidden');
+                document.getElementById('headerSubtitle').innerText = 'Growell Clinical Workspace';
+                document.getElementById('therapistNav').classList.remove('hidden');
+                switchTherapistTab('home');
+
+            } else {
+                const code = document.getElementById('loginParentCode').value.trim().toUpperCase();
+                if (!code) {
+                    alert('Please enter your child access code');
+                    btn.disabled = false;
+                    btn.innerText = 'Continue to Portal →';
+                    return;
+                }
+
+                try {
+                    const profiles = await fetchParentUnifiedProfiles(code);
+                    btn.disabled = false;
+                    btn.innerText = 'Continue to Portal →';
+
+                    if (!profiles || profiles.length === 0) {
+                        alert('Invalid Child Access Code. Please check with your therapist.');
+                        return;
+                    }
+
+                    parentMatchedProfiles = profiles;
+                    activeParentCode = code;
+                    parentDeptFilter = 'ALL';
+                    role = 'parent';
+
+                    document.getElementById('loginView').classList.add('hidden');
+                    document.getElementById('appHeader').classList.remove('hidden');
+                    document.getElementById('headerSubtitle').innerText = 'Growell Parent Portal';
+                    openParentUnifiedPortal();
+                } catch (err) {
+                    btn.disabled = false;
+                    btn.innerText = 'Continue to Portal →';
+                    alert('Connection error: ' + err.message);
+                }
+            }
+        }
+
+        function logout() {
+            role = null;
+            activeParentCode = null;
+            selectedClientId = null;
+            editingClientId = null;
+            parentMatchedProfiles = [];
+            hideAllSections();
+            document.getElementById('appHeader').classList.add('hidden');
+            document.getElementById('therapistNav').classList.add('hidden');
+            document.getElementById('loginView').classList.remove('hidden');
+            document.getElementById('loginPass').value = '';
+            document.getElementById('loginParentCode').value = '';
+        }
+
+        function hideAllSections() {
+            const ids = [
+                'therapistHomeView', 'therapistDeptView', 'deptClientsView',
+                'clientFormView', 'therapistClientWorkspace', 'parentClientDetailView'
+            ];
+            ids.forEach(id => document.getElementById(id).classList.add('hidden'));
+        }
+
+        // ==========================================
+        // THERAPIST NAVIGATION & CLIENT MANAGEMENT
+        // ==========================================
+        function switchTherapistTab(tab) {
+            selectedClientId = null;
+            editingClientId = null;
+            hideAllSections();
+            document.getElementById('tNavHome').classList.remove('active');
+            document.getElementById('tNavDept').classList.remove('active');
+
+            if (tab === 'home') {
+                document.getElementById('tNavHome').classList.add('active');
+                document.getElementById('therapistHomeView').classList.remove('hidden');
+                renderTherapistHome();
+            } else {
+                document.getElementById('tNavDept').classList.add('active');
+                document.getElementById('therapistDeptView').classList.remove('hidden');
+                renderDeptFolders();
+            }
+        }
+
+        function getClientsInDepartment(deptId) {
+            return clientsList.filter(c => {
+                if (c.dept === deptId) return true;
+                const recs = c.records || {};
+                return Object.keys(recs).some(k => k.endsWith('_' + deptId) && (
+                    (recs[k].plans && recs[k].plans.length > 0) ||
+                    (recs[k].progress && recs[k].progress.length > 0)
+                ));
+            });
+        }
+
+        function renderFolderCardsHtml() {
+            return DEPARTMENTS.map(d => {
+                const count = getClientsInDepartment(d.id).length;
+                return `
+                    <div class="folder-card" onclick="openDeptClients('${d.id}')">
+                        <div class="folder-icon-wrap" style="background:${d.bg}; color:${d.color};">${d.icon}</div>
+                        <span class="folder-title">${d.name}</span>
+                        <span class="folder-count">${count} Enrolled</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderTherapistHome() {
+            const uniqueCodes = new Set(clientsList.map(c => (c.parent_code || c.id).toUpperCase()));
+            document.getElementById('statTotalClients').innerText = uniqueCodes.size;
+            document.getElementById('homeDeptFolderGrid').innerHTML = renderFolderCardsHtml();
+
+            const revBox = document.getElementById('therapistHomeReviews');
+            let allRevs = [];
+            clientsList.forEach(c => {
+                (c.reviews || []).forEach(r => allRevs.push({ ...r, clientName: c.name }));
+            });
+
+            if (allRevs.length === 0) {
+                revBox.innerHTML = `<p style="font-size:13px; color:var(--muted); margin:0;">No parent reviews submitted yet.</p>`;
+            } else {
+                revBox.innerHTML = allRevs.slice().reverse().slice(0, 5).map(r => `
+                    <div class="review-item">
+                        <div class="log-meta"><span>👦 ${r.clientName} (by ${r.author})</span><span>${r.date}</span></div>
+                        <p class="log-text">${r.text}</p>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function renderDeptFolders() {
+            document.getElementById('deptFolderGrid').innerHTML = renderFolderCardsHtml();
+        }
+
+        function openDeptClients(deptId) {
+            selectedDeptId = deptId;
+            selectedClientId = null;
+            editingClientId = null;
+            const dept = DEPARTMENTS.find(d => d.id === deptId);
+            hideAllSections();
+            document.getElementById('deptClientsView').classList.remove('hidden');
+            document.getElementById('deptClientsHeading').innerText = `${dept.icon} ${dept.name} — Children`;
+
+            const list = getClientsInDepartment(deptId);
+            const container = document.getElementById('deptClientsList');
+
+            if (list.length === 0) {
+                container.innerHTML = `<div class="card" style="text-align:center; color:var(--muted);">No children enrolled in this department yet.</div>`;
+                return;
+            }
+
+            container.innerHTML = list.map(c => `
+                <div class="client-card">
+                    <div class="client-info" onclick="openTherapistClientWorkspace('${c.id}')">
+                        <h3>${c.name}</h3>
+                        <p>Age: ${c.age || 'N/A'} • ${c.diagnosis || 'Active Therapy'}</p>
+                        <span class="code-pill">🔑 Unified Code: ${c.parent_code || 'Not Set'}</span>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-end;">
+                        <button class="btn btn-sm" onclick="openTherapistClientWorkspace('${c.id}')">Open Table →</button>
+                        <div style="display:flex; gap:6px;">
+                            <button class="btn btn-sm btn-outline" style="padding:4px 8px; font-size:11px;" onclick="openClientForm('${c.id}')">Edit</button>
+                            <button class="btn btn-sm btn-danger" style="padding:4px 8px; font-size:11px;" onclick="deleteClientRecord('${c.id}')">Delete</button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function openClientForm(clientId = null) {
+            editingClientId = clientId;
+            if (!clientId) {
+                selectedClientId = null; // Clear any previous child selection!
+            }
+            hideAllSections();
+            document.getElementById('clientFormView').classList.remove('hidden');
+
+            document.getElementById('inClientDept').innerHTML = DEPARTMENTS.map(d =>
+                `<option value="${d.id}">${d.name}</option>`
+            ).join('');
+
+            const linkBox = document.getElementById('linkExistingChildBox');
+            const linkSelect = document.getElementById('linkExistingSelect');
+
+            if (clientId) {
+                linkBox.classList.add('hidden');
+                const c = clientsList.find(item => item.id === clientId);
+                document.getElementById('clientFormTitle').innerText = 'Edit Child Profile';
+                document.getElementById('inClientName').value = c.name || '';
+                document.getElementById('inClientAge').value = c.age || '';
+                document.getElementById('inClientDept').value = c.dept || selectedDeptId;
+                document.getElementById('inClientDiag').value = c.diagnosis || '';
+                document.getElementById('inParentCode').value = c.parent_code || '';
+            } else {
+                linkBox.classList.remove('hidden');
+                const seen = new Set();
+                let opts = `<option value="">-- New Child (Create Fresh Code) --</option>`;
+                clientsList.forEach(c => {
+                    const key = (c.parent_code || c.id).toUpperCase();
+                    if (!seen.has(key)) {
+                        seen.add(key);
+                        opts += `<option value="${c.id}">${c.name} (Code: ${c.parent_code})</option>`;
+                    }
+                });
+                linkSelect.innerHTML = opts;
+                linkSelect.value = '';
+
+                document.getElementById('clientFormTitle').innerText = 'Add / Link Child';
+                document.getElementById('inClientName').value = '';
+                document.getElementById('inClientAge').value = '';
+                document.getElementById('inClientDept').value = selectedDeptId;
+                document.getElementById('inClientDiag').value = '';
+                document.getElementById('inParentCode').value = 'KP' + Math.floor(100 + Math.random() * 900);
+            }
+        }
+
+        function autofillFromExistingChild() {
+            const existingId = document.getElementById('linkExistingSelect').value;
+            if (!existingId) {
+                document.getElementById('inClientName').value = '';
+                document.getElementById('inClientAge').value = '';
+                document.getElementById('inClientDiag').value = '';
+                document.getElementById('inParentCode').value = 'KP' + Math.floor(100 + Math.random() * 900);
+                return;
+            }
+            // Existing child selected -> directly open their workspace in the current department without creating duplicate rows!
+            openTherapistClientWorkspace(existingId);
+        }
+
+        function cancelClientForm() {
+            if (editingClientId && selectedClientId === editingClientId) {
+                openTherapistClientWorkspace(editingClientId);
+            } else {
+                openDeptClients(selectedDeptId);
+            }
+        }
+
+        async function saveClientForm() {
+            const name = document.getElementById('inClientName').value.trim();
+            const age = document.getElementById('inClientAge').value.trim();
+            const dept = document.getElementById('inClientDept').value;
+            const diagnosis = document.getElementById('inClientDiag').value.trim();
+            const parent_code = document.getElementById('inParentCode').value.trim().toUpperCase();
+
+            if (!name) { alert('Enter child name'); return; }
+            if (!parent_code) { alert('Enter a Parent Access Code'); return; }
+
+            const btn = document.getElementById('saveClientBtn');
+            btn.disabled = true;
+            btn.innerText = 'Saving...';
+
+            if (editingClientId) {
+                const clientObj = clientsList.find(c => c.id === editingClientId);
+                clientObj.name = name;
+                clientObj.age = age || 'N/A';
+                clientObj.dept = dept;
+                clientObj.diagnosis = diagnosis;
+                clientObj.parent_code = parent_code;
+
+                const ok = await updateExistingClientInCloud(clientObj);
+                btn.disabled = false;
+                btn.innerText = 'Save Child Profile';
+                if (!ok) return;
+
+                selectedDeptId = dept;
+                openTherapistClientWorkspace(editingClientId);
+            } else {
+                const newId = 'cl_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+                const clientObj = {
+                    id: newId,
+                    name,
+                    age: age || 'N/A',
+                    dept,
+                    diagnosis,
+                    parent_code,
+                    records: {},
+                    reviews: []
+                };
+
+                const ok = await insertNewClientToCloud(clientObj);
+                btn.disabled = false;
+                btn.innerText = 'Save Child Profile';
+                if (!ok) return;
+
+                clientsList.push(clientObj);
+                selectedDeptId = dept;
+                openTherapistClientWorkspace(newId);
+            }
+        }
+
+        async function deleteClientRecord(clientId) {
+            const c = clientsList.find(item => item.id === clientId);
+            if (!c) return;
+            if (!confirm(`Are you sure you want to permanently delete "${c.name}" and all their records?`)) return;
+
+            const { error } = await sb.from('clients').delete().eq('id', clientId);
+            if (error) {
+                alert('Delete failed: ' + error.message);
+                return;
+            }
+
+            clientsList = clientsList.filter(item => item.id !== clientId);
+            selectedClientId = null;
+            openDeptClients(selectedDeptId);
+        }
+
+        // ==========================================
+        // THERAPIST WORKSPACE (CLEAN 5-COLUMN TABLE)
+        // ==========================================
+        function openTherapistClientWorkspace(clientId) {
+            selectedClientId = clientId;
+            const client = clientsList.find(c => c.id === clientId);
+            if (!client) return;
+
+            hideAllSections();
+            document.getElementById('therapistClientWorkspace').classList.remove('hidden');
+
+            document.getElementById('tClientName').innerText = client.name;
+            document.getElementById('tClientMeta').innerText = `Age: ${client.age} | ${client.diagnosis || 'Therapy Enrolled'}`;
+            document.getElementById('tClientCodeDisplay').innerText = `🔑 Unified Parent Code: ${client.parent_code || 'Not Set'}`;
+
+            document.getElementById('tWorkspaceDeptSelect').innerHTML = DEPARTMENTS.map(d =>
+                `<option value="${d.id}" ${d.id === selectedDeptId ? 'selected' : ''}>${d.icon} ${d.name}</option>`
+            ).join('');
+
+            document.getElementById('tMonthPicker').value = curMonth;
+            document.getElementById('tProgDate').value = curDate;
+            renderTherapistWorkspace();
+        }
+
+        function getWorkspaceKey(monthId, deptId) {
+            return `${monthId}_${deptId}`;
+        }
+
+        function renderTherapistWorkspace() {
+            // Always clear input fields when switching child or department
+            document.getElementById('lpSkill').value = '';
+            document.getElementById('lpBaseline').value = '';
+            document.getElementById('lpGoal').value = '';
+            document.getElementById('lpActivity').value = '';
+            document.getElementById('lpReinforcement').value = '';
+            document.getElementById('tProgNote').value = '';
+
+            const client = clientsList.find(c => c.id === selectedClientId);
+            if (!client) return;
+
+            const m = document.getElementById('tMonthPicker').value || curMonth;
+            const d = document.getElementById('tWorkspaceDeptSelect').value;
+            selectedDeptId = d;
+            const key = getWorkspaceKey(m, d);
+
+            if (!client.records || typeof client.records !== 'object') client.records = {};
+            if (!client.records[key]) client.records[key] = { plans: [], progress: [] };
+            const rec = client.records[key];
+
+            document.getElementById('therapistLessonTableContainer').innerHTML = buildCleanLessonPlanTableHtml(
+                rec.plans || [],
+                m,
+                true
+            );
+
+            const progDiv = document.getElementById('tProgressList');
+            if (!rec.progress || rec.progress.length === 0) {
+                progDiv.innerHTML = `<p style="font-size:13px; color:var(--muted); text-align:center;">No progress notes added for this month.</p>`;
+            } else {
+                const sorted = [...rec.progress].sort((a, b) => b.date.localeCompare(a.date));
+                progDiv.innerHTML = sorted.map(p => `
+                    <div class="log-item">
+                        <div class="log-meta">
+                            <span>📅 ${p.date}</span>
+                            <button class="del-btn" onclick="deleteProgressNote('${p.id}')">Remove</button>
+                        </div>
+                        <p class="log-text">${p.note}</p>
+                    </div>
+                `).join('');
+            }
+
+            const revDiv = document.getElementById('tClientReviewsList');
+            const revs = client.reviews || [];
+            if (revs.length === 0) {
+                revDiv.innerHTML = `<p style="font-size:13px; color:var(--muted);">No parent reviews for this child yet.</p>`;
+            } else {
+                revDiv.innerHTML = revs.slice().reverse().map(r => `
+                    <div class="review-item">
+                        <div class="log-meta"><span>👤 ${r.author}</span><span>${r.date}</span></div>
+                        <p class="log-text">${r.text}</p>
+                    </div>
+                `).join('');
+            }
+        }
+
+        async function addLessonPlanRow() {
+            const skill = document.getElementById('lpSkill').value.trim();
+            const baseline = document.getElementById('lpBaseline').value.trim();
+            const goal = document.getElementById('lpGoal').value.trim();
+            const activity = document.getElementById('lpActivity').value.trim();
+            const reinforcement = document.getElementById('lpReinforcement').value.trim();
+
+            if (!skill || !goal) { alert('Please enter at least SKILLS and GOALS'); return; }
+
+            const client = clientsList.find(c => c.id === selectedClientId);
+            if (!client) return;
+
+            const m = document.getElementById('tMonthPicker').value || curMonth;
+            const d = document.getElementById('tWorkspaceDeptSelect').value;
+            const key = getWorkspaceKey(m, d);
+
+            if (!client.records[key]) client.records[key] = { plans: [], progress: [] };
+            client.records[key].plans.push({
+                skill,
+                baseline: baseline || '-',
+                goal,
+                activity: activity || '-',
+                reinforcement: reinforcement || '-'
+            });
+
+            await updateExistingClientInCloud(client);
+            renderTherapistWorkspace();
+        }
+
+        async function deleteLessonPlanRow(idx) {
+            const client = clientsList.find(c => c.id === selectedClientId);
+            if (!client) return;
+
+            const m = document.getElementById('tMonthPicker').value || curMonth;
+            const d = document.getElementById('tWorkspaceDeptSelect').value;
+            const key = getWorkspaceKey(m, d);
+
+            client.records[key].plans.splice(idx, 1);
+            await updateExistingClientInCloud(client);
+            renderTherapistWorkspace();
+        }
+
+        async function saveProgressNote() {
+            const date = document.getElementById('tProgDate').value;
+            const note = document.getElementById('tProgNote').value.trim();
+            if (!date || !note) { alert('Select date and write progress note'); return; }
+
+            const client = clientsList.find(c => c.id === selectedClientId);
+            if (!client) return;
+
+            const m = document.getElementById('tMonthPicker').value || curMonth;
+            const d = document.getElementById('tWorkspaceDeptSelect').value;
+            const key = getWorkspaceKey(m, d);
+
+            if (!client.records[key]) client.records[key] = { plans: [], progress: [] };
+            client.records[key].progress.push({ id: 'pr_' + Date.now(), date, note });
+
+            await updateExistingClientInCloud(client);
+            renderTherapistWorkspace();
+        }
+
+        async function deleteProgressNote(id) {
+            const client = clientsList.find(c => c.id === selectedClientId);
+            if (!client) return;
+
+            const m = document.getElementById('tMonthPicker').value || curMonth;
+            const d = document.getElementById('tWorkspaceDeptSelect').value;
+            const key = getWorkspaceKey(m, d);
+
+            client.records[key].progress = client.records[key].progress.filter(p => p.id !== id);
+            await updateExistingClientInCloud(client);
+            renderTherapistWorkspace();
+        }
+
+        // ==========================================
+        // PARENT UNIFIED PORTAL (ALL DEPARTMENTS AT ONCE)
+        // ==========================================
+        function openParentUnifiedPortal() {
+            hideAllSections();
+            document.getElementById('parentClientDetailView').classList.remove('hidden');
+            document.getElementById('pMonthPicker').value = curMonth;
+            renderParentUnifiedView();
+        }
+
+        function setParentDeptFilter(deptId) {
+            parentDeptFilter = deptId;
+            renderParentUnifiedView();
+        }
+
+        function renderParentUnifiedView() {
+            if (!parentMatchedProfiles || parentMatchedProfiles.length === 0) return;
+
+            const primaryProfile = parentMatchedProfiles[0];
+            const m = document.getElementById('pMonthPicker').value || curMonth;
+
+            document.getElementById('pClientName').innerText = primaryProfile.name;
+            document.getElementById('pClientMeta').innerText = `Age: ${primaryProfile.age || 'N/A'} • ${primaryProfile.diagnosis || 'Growell Therapy Program'}`;
+
+            const activeDeptIds = new Set();
+            parentMatchedProfiles.forEach(prof => {
+                if (prof.dept) activeDeptIds.add(prof.dept);
+                Object.keys(prof.records || {}).forEach(k => {
+                    if (k === '_sessionsInfo') return;
+                    const parts = k.split('_');
+                    if (parts[1]) {
+                        const rec = prof.records[k];
+                        if ((rec.plans && rec.plans.length > 0) || (rec.progress && rec.progress.length > 0)) {
+                            activeDeptIds.add(parts[1]);
+                        }
+                    }
+                });
+            });
+
+            const enrolledDepts = DEPARTMENTS.filter(d => activeDeptIds.has(d.id));
+
+            document.getElementById('pEnrolledDeptsBar').innerHTML = enrolledDepts.map(d =>
+                `<span class="dept-chip">${d.icon} ${d.name}</span>`
+            ).join('');
+
+            const pillsHtml = [
+                `<button class="filter-pill ${parentDeptFilter === 'ALL' ? 'active' : ''}" onclick="setParentDeptFilter('ALL')">🌟 All Departments (${enrolledDepts.length})</button>`,
+                ...enrolledDepts.map(d =>
+                    `<button class="filter-pill ${parentDeptFilter === d.id ? 'active' : ''}" onclick="setParentDeptFilter('${d.id}')">${d.icon} ${d.name}</button>`
+                )
+            ].join('');
+            document.getElementById('pDeptFilterPills').innerHTML = pillsHtml;
+
+            const deptsToDisplay = parentDeptFilter === 'ALL'
+                ? enrolledDepts
+                : enrolledDepts.filter(d => d.id === parentDeptFilter);
+
+            const container = document.getElementById('pUnifiedDepartmentsContainer');
+
+            if (deptsToDisplay.length === 0) {
+                container.innerHTML = `<div class="card" style="text-align:center; color:var(--muted);">No therapy records found for this selection.</div>`;
+            } else {
+                container.innerHTML = deptsToDisplay.map(dept => {
+                    const key = getWorkspaceKey(m, dept.id);
+                    let mergedPlans = [];
+                    let mergedProgress = [];
+
+                    parentMatchedProfiles.forEach(prof => {
+                        const rec = (prof.records && prof.records[key]) ? prof.records[key] : null;
+                        if (rec) {
+                            if (Array.isArray(rec.plans)) mergedPlans = mergedPlans.concat(rec.plans);
+                            if (Array.isArray(rec.progress)) mergedProgress = mergedProgress.concat(rec.progress);
+                        }
+                    });
+
+                    const tableHtml = buildCleanLessonPlanTableHtml(mergedPlans, m, false);
+
+                    const sortedProg = [...mergedProgress].sort((a, b) => b.date.localeCompare(a.date));
+                    const progHtml = sortedProg.length === 0
+                        ? `<p style="font-size:13px; color:var(--muted); margin:0;">No session progress notes for ${m} yet.</p>`
+                        : sortedProg.map(pr => `
+                            <div class="log-item">
+                                <div class="log-meta"><span>📅 Session Date: ${pr.date}</span></div>
+                                <p class="log-text">${pr.note}</p>
+                            </div>
+                        `).join('');
+
+                    return `
+                        <div class="parent-dept-block">
+                            <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
+                                <div class="folder-icon-wrap" style="background:${dept.bg}; color:${dept.color}; margin:0; width:38px; height:38px; font-size:19px;">${dept.icon}</div>
+                                <div>
+                                    <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--primary);">${dept.name}</h3>
+                                    <span style="font-size:11.5px; color:var(--muted); font-weight:600;">Month: ${m}</span>
+                                </div>
+                            </div>
+                            ${tableHtml}
+                            <div style="margin-top:16px;">
+                                <div style="font-size:13px; font-weight:800; color:#14532d; margin-bottom:8px; text-transform:uppercase;">📈 Therapist Session Notes</div>
+                                ${progHtml}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            let allReviews = [];
+            const seenRevIds = new Set();
+            parentMatchedProfiles.forEach(prof => {
+                (prof.reviews || []).forEach(r => {
+                    if (!seenRevIds.has(r.id)) {
+                        seenRevIds.add(r.id);
+                        allReviews.push(r);
+                    }
+                });
+            });
+
+            const revDiv = document.getElementById('pReviewsList');
+            if (allReviews.length === 0) {
+                revDiv.innerHTML = `<p style="font-size:13px; color:var(--muted);">No reviews added yet. Share your feedback above!</p>`;
+            } else {
+                revDiv.innerHTML = allReviews.slice().reverse().map(r => `
+                    <div class="review-item">
+                        <div class="log-meta"><span>👤 ${r.author}</span><span>${r.date}</span></div>
+                        <p class="log-text">${r.text}</p>
+                    </div>
+                `).join('');
+            }
+        }
+
+        async function submitParentReview() {
+            const author = document.getElementById('pReviewAuthor').value.trim() || 'Parent';
+            const text = document.getElementById('pReviewText').value.trim();
+            if (!text) { alert('Please write your review before submitting'); return; }
+
+            const primaryProfile = parentMatchedProfiles[0];
+            if (!primaryProfile) return;
+
+            if (!primaryProfile.reviews) primaryProfile.reviews = [];
+            primaryProfile.reviews.push({
+                id: 'rev_' + Date.now(),
+                author,
+                text,
+                date: curDate
+            });
+
+            await updateExistingClientInCloud(primaryProfile);
+            document.getElementById('pReviewText').value = '';
+            renderParentUnifiedView();
+        }
+    </script>
